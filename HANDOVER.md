@@ -320,6 +320,39 @@ design avoids that. Make sure the README explains why the validator logic is not
 Do these in order. Do not skip.
 
 ```
+─────────────────────────────────────────────
+STEP 0 — INSTALL EVERYTHING FIRST
+─────────────────────────────────────────────
+
+You need Node ≥ 18, Python ≥ 3.11, pip, and npm already on your machine.
+
+# 1. Install the genlayer CLI globally
+npm install -g genlayer
+
+# 2. Install Python contract tooling
+#    (genvm-linter for contract lint, genlayer-test for direct + integration tests)
+pip install -r requirements-dev.txt
+#    That installs: genvm-linter==0.11.0 and genlayer-test==0.29.2
+
+# 3. Install frontend Node dependencies
+npm install
+#    This installs genlayer-js@1.1.8 and all Next.js/React/Tailwind deps.
+
+# 4. Copy the env template and fill in the contract address after deploying
+copy .env.example .env.local      # Windows
+# or on Mac/Linux:
+cp .env.example .env.local
+#    Leave NEXT_PUBLIC_CONTRACT_ADDRESS blank for now — you will fill it in step 6.
+
+# 5. Verify the CLI is working
+genlayer --version
+genvm-lint --version
+gltest --version
+
+─────────────────────────────────────────────
+NOW CONTINUE WITH THE FIXES BELOW
+─────────────────────────────────────────────
+
 1. Rewrite tests/direct/conftest.py to match the real contract API
    - IDs are plain integers
    - Return shapes from _finding_to_dict / _thread_to_dict / _profile_to_dict
