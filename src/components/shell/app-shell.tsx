@@ -3,10 +3,22 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, Moon, Search, Sun, WalletCards, X } from "lucide-react";
+import {
+  Copy,
+  Download,
+  KeyRound,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Sun,
+  WalletCards,
+  X,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { EnvironmentBadge } from "@/components/signature/environment-badge";
 import { useInjectedWallet } from "@/lib/hooks/use-injected-wallet";
+import { useGeneratedWallet } from "@/lib/hooks/use-generated-wallet";
 import { useTheme } from "@/lib/hooks/use-theme";
 import { knowledgeAdapter } from "@/lib/adapters";
 import { formatCredits, shortenAddress } from "@/lib/formatting";
@@ -26,12 +38,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const wallet = useInjectedWallet();
+  const [walletPanelOpen, setWalletPanelOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [privateKeyInput, setPrivateKeyInput] = useState("");
+  const injectedWallet = useInjectedWallet();
+  const generatedWallet = useGeneratedWallet();
+  const selectedAddress =
+    generatedWallet.isSelected && generatedWallet.address
+      ? generatedWallet.address
+      : injectedWallet.address;
+  const walletError = injectedWallet.error ?? generatedWallet.error;
   const { theme, toggle: toggleTheme, ready: themeReady } = useTheme();
   const contributor = useQuery({
-    queryKey: ["contributor", wallet.address],
-    queryFn: () => knowledgeAdapter.getContributor(wallet.address!),
-    enabled: Boolean(wallet.address && getContractAddress()),
+    queryKey: ["contributor", selectedAddress],
+    queryFn: () => knowledgeAdapter.getContributor(selectedAddress!),
+    enabled: Boolean(selectedAddress && getContractAddress()),
     retry: false,
   });
 
@@ -39,6 +60,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     event.preventDefault();
     if (search.trim())
       router.push(`/threads?search=${encodeURIComponent(search.trim())}`);
+  };
+
+  const importGenerated = () => {
+    const overwrite = Boolean(generatedWallet.privateKey);
+    if (
+      overwrite &&
+      !window.confirm("Replace the generated wallet saved in this browser?")
+    ) {
+      return;
+    }
+    if (generatedWallet.importPrivateKey(privateKeyInput, overwrite)) {
+      setPrivateKeyInput("");
+      setImportOpen(false);
+    }
+  };
+
+  const connectWallet = async () => {
+    setImportOpen(false);
+    if (injectedWallet.isAvailable) {
+      await injectedWallet.connect();
+      return;
+    }
+    if (injectedWallet.isRestoring) return;
+    setWalletPanelOpen(true);
+    generatedWallet.create();
   };
 
   const ThemeToggleButton = ({ className = "" }: { className?: string }) => (
@@ -63,34 +109,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const WalletControl = ({ compact = false }: { compact?: boolean }) => {
-    if (!wallet.address) {
+    if (!selectedAddress) {
       return (
         <button
-          className="button-secondary"
-          onClick={wallet.connect}
-          disabled={wallet.isConnecting || wallet.isRestoring}
+          className="button-secondary whitespace-nowrap"
+          onClick={connectWallet}
+          disabled={injectedWallet.isConnecting || injectedWallet.isRestoring}
         >
           <WalletCards className="size-3.5" />
-          {wallet.isRestoring
+          {injectedWallet.isRestoring
             ? "Checking wallet"
-            : wallet.isConnecting
+            : injectedWallet.isConnecting
               ? "Connecting"
               : "Connect wallet"}
         </button>
       );
     }
+    const usingGenerated = generatedWallet.isSelected && generatedWallet.address;
     return (
-      <div
-        className={`flex items-center gap-3 ${compact ? "" : "border-l pl-3"}`}
-      >
+      <div className={`flex items-center gap-2 ${compact ? "" : "border-l pl-3"}`}>
         <div className="flex flex-col leading-tight">
           <span className="font-mono text-[11px]">
-            {shortenAddress(wallet.address)}
+            {shortenAddress(selectedAddress)}
           </span>
-          {wallet.isWrongNetwork ? (
+          {injectedWallet.isWrongNetwork && !usingGenerated ? (
             <button
               className="text-left font-mono text-[10px] text-rejected underline"
-              onClick={wallet.connect}
+              onClick={injectedWallet.connect}
             >
               Wrong network, switch to StudioNet
             </button>
@@ -98,11 +143,64 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="font-mono text-[10px] text-verified">
               {formatCredits(contributor.data.credits)}
             </span>
+          ) : usingGenerated ? (
+            <span className="font-mono text-[10px] text-muted-carbon">
+              Balance {generatedWallet.balance ?? "checking"}
+            </span>
           ) : null}
         </div>
+        {usingGenerated ? (
+          <>
+            {injectedWallet.isAvailable ? (
+              <button
+                className="icon-button"
+                onClick={injectedWallet.connect}
+                aria-label="Use injected wallet"
+                title="Use injected wallet"
+              >
+                <WalletCards className="size-3.5" />
+              </button>
+            ) : null}
+            <button
+              className="icon-button"
+              onClick={() => void generatedWallet.copyPrivateKey()}
+              aria-label="Copy generated wallet private key"
+              title="Copy generated wallet private key"
+            >
+              <Copy className="size-3.5" />
+            </button>
+            <button
+              className="icon-button"
+              onClick={generatedWallet.downloadPrivateKey}
+              aria-label="Download generated wallet private key"
+              title="Download generated wallet private key"
+            >
+              <Download className="size-3.5" />
+            </button>
+          </>
+        ) : generatedWallet.address ? (
+          <button
+            className="icon-button"
+            onClick={generatedWallet.select}
+            aria-label="Use generated wallet"
+            title="Use generated wallet"
+          >
+            <KeyRound className="size-3.5" />
+          </button>
+        ) : null}
+        {usingGenerated ? (
+          <button
+            className="icon-button"
+            onClick={() => setWalletPanelOpen((open) => !open)}
+            aria-label="Generated wallet options"
+            title="Generated wallet options"
+          >
+            <KeyRound className="size-3.5" />
+          </button>
+        ) : null}
         <button
           className="icon-button"
-          onClick={wallet.disconnect}
+          onClick={usingGenerated ? generatedWallet.disconnect : injectedWallet.disconnect}
           aria-label="Disconnect wallet"
           title="Disconnect wallet"
         >
@@ -124,14 +222,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="font-serif text-2xl leading-none tracking-[-0.04em]">
                 Threadmark
               </span>
-              <span className="hidden border-l pl-3 text-[10px] uppercase tracking-[0.16em] text-muted-carbon sm:ml-3 sm:inline">
-                the living index
-                <br />
-                of what changed
-              </span>
             </Link>
             <nav
-              className="hidden items-center gap-5 lg:flex"
+              className="hidden items-center gap-6 lg:flex xl:gap-7"
               aria-label="Primary navigation"
             >
               {nav.map(([label, href]) => (
@@ -144,7 +237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
               <form
                 className="hidden border xl:flex"
                 onSubmit={submitSearch}
@@ -183,10 +276,66 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           </div>
-          {wallet.error ? (
-            <p className="border-t py-2 text-xs text-rejected">
-              {wallet.error}
-            </p>
+          {walletPanelOpen ? (
+            <div className="border-t py-3 text-xs leading-5">
+              {walletError ? <p className="text-rejected">{walletError}</p> : null}
+              {!injectedWallet.isAvailable &&
+              generatedWallet.needsWarning &&
+              !generatedWallet.privateKey ? (
+                <div>
+                  <p>
+                    No injected wallet was detected. Threadmark can create a browser wallet, but its key lives only in this browser.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button className="button-primary" onClick={generatedWallet.confirmCreate}>
+                      Continue with browser wallet
+                    </button>
+                    <button
+                      className="button-secondary"
+                      onClick={() => setImportOpen((open) => !open)}
+                    >
+                      Import key
+                    </button>
+                  </div>
+                </div>
+              ) : generatedWallet.isSelected && generatedWallet.address ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    className="button-secondary"
+                    onClick={() => void generatedWallet.copyPrivateKey()}
+                  >
+                    <Copy className="size-3.5" />
+                    Copy key
+                  </button>
+                  <button
+                    className="button-secondary"
+                    onClick={generatedWallet.downloadPrivateKey}
+                  >
+                    <Download className="size-3.5" />
+                    Download key
+                  </button>
+                  {injectedWallet.isAvailable ? (
+                    <button className="button-secondary" onClick={injectedWallet.connect}>
+                      <WalletCards className="size-3.5" />
+                      Use injected wallet
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {importOpen ? (
+                <div className="mt-3 flex gap-2">
+                  <input
+                    className="field"
+                    value={privateKeyInput}
+                    onChange={(event) => setPrivateKeyInput(event.target.value)}
+                    placeholder="0x private key"
+                  />
+                  <button className="button-secondary" onClick={importGenerated}>
+                    Import
+                  </button>
+                </div>
+              ) : null}
+            </div>
           ) : null}
           {mobileOpen ? (
             <div className="border-t py-4 lg:hidden">

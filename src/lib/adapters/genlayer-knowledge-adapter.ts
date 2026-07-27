@@ -29,7 +29,7 @@ import type {
   TransactionState,
   Verdict,
 } from "@/types/domain";
-import { FINALIZED_STATE, createInjectedWriteClient, finalizedReadClient } from "@/lib/genlayer/client";
+import { FINALIZED_STATE, createSelectedWriteClient, finalizedReadClient } from "@/lib/genlayer/client";
 import { explorerTxUrl } from "@/lib/genlayer/chain";
 import { requireContractAddress, THREADMARK_METHODS, type ContractRecord } from "@/lib/genlayer/contract";
 
@@ -276,7 +276,7 @@ async function write(
   functionName: string,
   args: CalldataEncodable[]
 ): Promise<TransactionState> {
-  const client = await createInjectedWriteClient();
+  const client = await createSelectedWriteClient();
   const hash = (await client.writeContract({
     address: requireContractAddress(),
     functionName,

@@ -46,7 +46,25 @@ NEXT_PUBLIC_CONTRACT_ADDRESS=0x...
 RUN_STUDIONET_INTEGRATION=0
 ```
 
+Current StudioNet deployment:
+
+- Contract: `0x30CF803AdA6F6db8167053d3858a2cf82d83F3d9`
+- Deploy transaction: `0x2b51b556bd1549bcb5b4c0b104a3908130de57b925f10200e09d6e12e25b6cfd`
+- Smoke create thread: `0x4dddf9566f9fcd8e692ed90ea2dc6be89364d00870b2ce647c6eed86e8325028`
+- Smoke submit finding: `0xe70330f32f570298ff2493b98788c088ec38969bf118ce9ee40c90199e25be0a`
+- Smoke close thread: `0x1f9d94ec2db175db13ce463a660f11e6312d566c9c3fff3c1cbb0d7b97efe6de`
+- Observed stats after smoke: `threadCount=1`, `findingCount=1`, `acceptedMarkCount=1`, `totalCreditsAwarded=100`
+
 `RUN_STUDIONET_INTEGRATION=1` explicitly authorizes the integration test to deploy a fresh contract and perform writes. Do not enable it merely to collect tests.
+
+## Wallet model
+
+Threadmark supports two write identities and keeps the displayed address aligned with the signer used by `writeContract`.
+
+- **Injected wallet:** MetaMask, Rabby, or another EIP-1193 wallet. The app requests accounts, switches/adds StudioNet, and writes with that account.
+- **Generated wallet:** if no injected wallet is available, the app can generate a browser-local private key under `threadmark.wallet.pk`. It shows a warning before first use, supports copy/download export, paste import, and never overwrites an existing generated key without confirmation.
+
+StudioNet is gasless for this project path. The generated wallet balance display is best-effort because the SDK exposes chain balance through the client, not through the contract.
 
 ## Quality gates
 
@@ -56,7 +74,10 @@ RUN_STUDIONET_INTEGRATION=0
 npm run lint
 npm run typecheck
 npm run build
+npm run verify:schema   # after NEXT_PUBLIC_CONTRACT_ADDRESS is set
 ```
+
+Current local result: `41 passed` for `tests/direct` on Windows with `genlayer-test==0.29.2`.
 
 The real StudioNet test is intentionally side-effect gated:
 
@@ -90,7 +111,11 @@ genlayer code <CONTRACT_ADDRESS>
 genlayer call <CONTRACT_ADDRESS> get_totals
 ```
 
-Only after the receipt shows execution success should the deployed address be added to `.env.local` as `NEXT_PUBLIC_CONTRACT_ADDRESS`. Restart the Next.js process after changing public environment variables.
+Only after the receipt shows execution success should the deployed address be added to `.env.local` as `NEXT_PUBLIC_CONTRACT_ADDRESS`. Restart the Next.js process after changing public environment variables. The repository intentionally keeps `.env.example` blank:
+
+```dotenv
+NEXT_PUBLIC_CONTRACT_ADDRESS=
+```
 
 ## Routes
 

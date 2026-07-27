@@ -42,14 +42,11 @@ def test_real_studionet_consensus_and_finalized_frontend_shape():
             "Track primary-source changes that materially affect how developers build and operate GenLayer applications.",
             "Which verified GenLayer changes materially affect the developer workflow or Intelligent Contract capabilities?",
             "PROTOCOL_ECOSYSTEM",
-            json.dumps(["The source must document a concrete developer-facing GenLayer capability."]),
-            json.dumps(["Unverifiable opinion and third-party speculation."]),
             json.dumps(["OFFICIAL_ANNOUNCEMENT", "REPOSITORY"]),
-            365,
+            "2025-01-01",
             80,
             800,
             100,
-            "2030-12-31",
         ]
     ).transact(
         wait_transaction_status=TransactionStatus.FINALIZED,
@@ -57,15 +54,15 @@ def test_real_studionet_consensus_and_finalized_frontend_shape():
     )
     assert tx_execution_succeeded(create_receipt), create_receipt
 
-    thread = contract.get_thread(args=["THR-000001"]).call(
+    thread = contract.get_thread(args=[1]).call(
         transaction_hash_variant=TransactionHashVariant.LATEST_FINAL
     )
-    assert thread["id"] == "THR-000001"
+    assert thread["threadId"] == 1
     assert thread["status"] == "OPEN"
 
     finding_receipt = contract.submit_finding(
         args=[
-            "THR-000001",
+            1,
             "https://docs.genlayer.com/developers/intelligent-contracts/features/web-access",
             "Web access in Intelligent Contracts",
             "2026-03-10",
@@ -78,7 +75,6 @@ def test_real_studionet_consensus_and_finalized_frontend_shape():
                 ]
             ),
             "This source records a developer-facing capability relevant to live evidence retrieval and validator adjudication.",
-            "",
         ]
     ).transact(
         wait_transaction_status=TransactionStatus.FINALIZED,
@@ -86,16 +82,16 @@ def test_real_studionet_consensus_and_finalized_frontend_shape():
     )
     assert tx_execution_succeeded(finding_receipt), finding_receipt
 
-    finding = contract.get_finding(args=["FND-00000001"]).call(
+    finding = contract.get_finding(args=[1]).call(
         transaction_hash_variant=TransactionHashVariant.LATEST_FINAL
     )
-    assert finding["verdict"] in SUPPORTED_VERDICTS
-    assert 0 <= finding["fidelity_score"] <= 100
-    assert 0 <= finding["novelty_score"] <= 100
-    assert finding["finalized"] is True
+    assert finding["adjudication"]["verdict"] in SUPPORTED_VERDICTS
+    assert 0 <= finding["adjudication"]["fidelityScore"] <= 100
+    assert 0 <= finding["adjudication"]["noveltyScore"] <= 100
+    assert finding["adjudicated"] is True
 
-    totals = contract.get_totals().call(
+    totals = contract.get_protocol_stats().call(
         transaction_hash_variant=TransactionHashVariant.LATEST_FINAL
     )
-    assert totals["threads"] == 1
-    assert totals["findings"] == 1
+    assert totals["threadCount"] == 1
+    assert totals["findingCount"] == 1

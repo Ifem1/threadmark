@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from urllib.parse import urlsplit, urlunsplit
 
 
 if os.name == "nt":
@@ -53,26 +54,53 @@ if os.name == "nt":
 
 CONTRACT_PATH = "contracts/threadmark_knowledge.py"
 
+THREAD_TITLE = "Verified GenLayer ecosystem developments"
+THREAD_DESCRIPTION = (
+    "Track primary-source developments that materially change how builders use "
+    "GenLayer and GenVM."
+)
+THREAD_QUESTION = (
+    "Which verified developments materially change the capabilities or "
+    "operation of the GenLayer ecosystem?"
+)
+SOURCE_TYPES = ["OFFICIAL_ANNOUNCEMENT", "RESEARCH_PAPER", "REPOSITORY"]
 
-def create_thread(contract, *, reward_credits: int = 75) -> None:
-    contract.create_thread(
-        "Verified GenLayer ecosystem developments",
-        "Track primary-source developments that materially change how builders use GenLayer and GenVM.",
-        "Which verified developments materially change the capabilities or operation of the GenLayer ecosystem?",
-        "Protocol research",
-        json.dumps(
-            [
-                "The source must contain a concrete GenLayer development.",
-                "The submitted claims must be directly supported by the source.",
-            ]
-        ),
-        json.dumps(["Pure opinion without a verifiable development."]),
-        json.dumps(["OFFICIAL_ANNOUNCEMENT", "RESEARCH_PAPER", "REPOSITORY"]),
-        365,
+SOURCE_BODY = (
+    b"Official release notes confirm the GenVM capability, its release date, "
+    b"the developer workflow, validator behavior, and the concrete builder "
+    b"impact in enough detail for Threadmark adjudication."
+)
+
+
+def normalized_https_url(source_url: str) -> str:
+    parts = urlsplit(source_url.strip())
+    netloc = parts.netloc.lower()
+    path = parts.path
+    if path == "/" and not parts.query:
+        path = ""
+    return urlunsplit(("https", netloc, path, parts.query, ""))
+
+
+def deploy_contract(direct_deploy, direct_vm, sender):
+    direct_vm.sender = sender
+    return direct_deploy(CONTRACT_PATH)
+
+
+def address_hex(address: bytes) -> str:
+    return f"0x{address.hex()}"
+
+
+def create_thread(contract, *, reward_credits: int = 75, freshness_cutoff: str = "2025-01-01") -> int:
+    return contract.create_thread(
+        THREAD_TITLE,
+        THREAD_DESCRIPTION,
+        THREAD_QUESTION,
+        "PROTOCOL_ECOSYSTEM",
+        json.dumps(SOURCE_TYPES),
+        freshness_cutoff,
         80,
         800,
         reward_credits,
-        "2030-12-31",
     )
 
 
@@ -84,7 +112,8 @@ def decision(
     relevance: int = 92,
     information_value: int = 86,
     reason_code: str = "PRIMARY_SOURCE_CONFIRMED",
-    reason: str = "The primary source directly supports the submitted claims and adds a material development.",
+    reason: str = "The primary source directly supports the submitted claims.",
+    confidence_bps: int = 9200,
 ) -> str:
     return json.dumps(
         {
@@ -95,66 +124,102 @@ def decision(
             "information_value_score": information_value,
             "reason_code": reason_code,
             "reason": reason,
+            "confidence_bps": confidence_bps,
         }
     )
 
 
-def mock_adjudication(direct_vm, source_url: str, llm_decision: str) -> None:
+def mock_adjudication(
+    direct_vm,
+    source_url: str,
+    llm_decision: str,
+    *,
+    body: bytes = SOURCE_BODY,
+    status: int = 200,
+) -> None:
     direct_vm.mock_web(
         re.escape(source_url),
         {
             "method": "GET",
-            "status": 200,
-            "body": "Official release notes confirm the capability, its release date, and its builder impact.",
+            "status": status,
+            "body": body,
         },
     )
-    direct_vm.mock_llm(r".*adjudicating one contribution to Threadmark.*", llm_decision)
+    direct_vm.mock_llm(
+        "adjudicating a proposed contribution to Threadmark",
+        f"Threadmark adjudication result:\n{llm_decision}",
+    )
 
 
 def submit_finding(
     contract,
     *,
+    thread_id: int = 1,
     source_url: str = "https://example.com/releases/genvm-capability",
     source_title: str = "GenVM capability release notes",
-    related_mark_id: str = "",
-) -> None:
-    contract.submit_finding(
-        "THR-000001",
+    source_type: str = "OFFICIAL_ANNOUNCEMENT",
+    publication_date: str = "2026-07-01",
+    summary: str = (
+        "The release introduces a concrete GenVM capability and documents how "
+        "builders can use it in production contracts with validator consensus."
+    ),
+    key_claims=None,
+    why_new: str = (
+        "No accepted mark in this thread records this newly published capability "
+        "or its builder-facing workflow."
+    ),
+) -> int:
+    return contract.submit_finding(
+        thread_id,
         source_url,
         source_title,
-        "2026-07-01",
-        "OFFICIAL_ANNOUNCEMENT",
-        "The release introduces a concrete GenVM capability and documents how builders can use it in production contracts.",
+        source_type,
+        publication_date,
+        summary,
         json.dumps(
-            [
+            key_claims
+            or [
                 "The capability is included in the published release.",
                 "The release documents its intended builder workflow.",
             ]
         ),
-        "No accepted mark in this thread records this newly published capability or its builder-facing workflow.",
-        related_mark_id,
+        why_new,
     )
 
 
 def submit_correction(
     contract,
     *,
+    thread_id: int = 1,
+    related_mark_id: int,
     source_url: str,
-    supersedes_mark_id: str,
-) -> None:
-    contract.submit_correction(
-        "THR-000001",
+    source_title: str = "Correction to the GenVM capability release notes",
+    source_type: str = "OFFICIAL_ANNOUNCEMENT",
+    publication_date: str = "2026-07-02",
+    summary: str = (
+        "The follow-up release corrects the earlier capability description and "
+        "provides the authoritative replacement behavior for builders."
+    ),
+    key_claims=None,
+    why_new: str = (
+        "This primary-source correction supersedes a specific accepted mark and "
+        "changes the recorded implementation detail."
+    ),
+) -> int:
+    return contract.submit_correction(
+        thread_id,
+        related_mark_id,
         source_url,
-        "Correction to the GenVM capability release notes",
-        "2026-07-02",
-        "OFFICIAL_ANNOUNCEMENT",
-        "The follow-up release corrects the earlier capability description and provides the authoritative replacement behavior.",
+        source_title,
+        source_type,
+        publication_date,
+        summary,
         json.dumps(
-            [
+            key_claims
+            or [
                 "The follow-up explicitly corrects the earlier release note.",
                 "The replacement behavior is described by the primary source.",
             ]
         ),
-        "This primary-source correction supersedes a specific accepted mark and changes the recorded implementation detail.",
-        supersedes_mark_id,
+        why_new,
     )

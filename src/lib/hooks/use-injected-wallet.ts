@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { STUDIONET_CHAIN } from "@/lib/genlayer/chain";
+import { WALLET_MODE_KEY } from "@/lib/genlayer/client";
 
 interface InjectedWalletState {
   address: string | null;
@@ -152,6 +153,7 @@ export function useInjectedWallet() {
       })) as string;
       const address = accounts?.[0] ?? null;
       if (address) window.localStorage.setItem(WALLET_CONNECTION_KEY, "1");
+      if (address) window.localStorage.setItem(WALLET_MODE_KEY, "injected");
       setState((s) => ({
         ...s,
         address,
@@ -170,6 +172,9 @@ export function useInjectedWallet() {
 
   const disconnect = useCallback(() => {
     window.localStorage.setItem(WALLET_CONNECTION_KEY, "0");
+    if (window.localStorage.getItem(WALLET_MODE_KEY) === "injected") {
+      window.localStorage.removeItem(WALLET_MODE_KEY);
+    }
     setState((s) => ({ ...s, address: null, error: null }));
   }, []);
 

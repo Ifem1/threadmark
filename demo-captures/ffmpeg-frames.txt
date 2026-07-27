@@ -1,0 +1,29 @@
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/01-home-clean.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/02-connect-wallet-clicked.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/03-generated-wallet-connected.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/04-threads-list.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/05-open-demo-brief.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/06-knowledge-index.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/07-provenance-mark.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/08-finding-detail.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/09-leaderboard.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/10-activity.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/11-about.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/12-submit-docket-empty.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/13-submit-evidence-filled.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/14-submit-valid-evidence-filled.png'
+duration 1.8
+file 'C:/Users/DELL/Downloads/GEN PJS/threadmark/demo-captures/cropped/14-submit-valid-evidence-filled.png'

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Threadmark Demo Walkthrough</title>
+    <style>
+      body {
+        margin: 0;
+        background: #111;
+        color: #f6f1e8;
+        font-family: Arial, sans-serif;
+      }
+      main {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      figure {
+        margin: 0;
+        width: min(100vw, 1365px);
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      figcaption {
+        min-height: 3rem;
+        padding: 0.75rem 1rem;
+        background: #1b1b1b;
+        border-top: 1px solid #3b3328;
+        font-size: 1rem;
+      }
+      .controls {
+        position: fixed;
+        right: 1rem;
+        bottom: 1rem;
+        display: flex;
+        gap: 0.5rem;
+      }
+      button {
+        border: 1px solid #c9bca8;
+        background: #f6f1e8;
+        color: #111;
+        padding: 0.6rem 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <figure>
+        <img id="frame" alt="Threadmark demo frame" src="01-home-clean.png" />
+        <figcaption id="caption">Home page before wallet connection</figcaption>
+      </figure>
+    </main>
+    <div class="controls">
+      <button id="prev" type="button">Prev</button>
+      <button id="toggle" type="button">Pause</button>
+      <button id="next" type="button">Next</button>
+    </div>
+    <script>
+      const frames = [
+        ["01-home-clean.png", "Home page before wallet connection"],
+        ["02-connect-wallet-clicked.png", "Connect wallet reveals the generated-wallet fallback"],
+        ["03-generated-wallet-connected.png", "Browser-generated wallet connected"],
+        ["04-threads-list.png", "Thread list with finalized and open StudioNet briefs"],
+        ["05-open-demo-brief.png", "Open demo brief ready to receive findings"],
+        ["06-knowledge-index.png", "Accepted knowledge marks index"],
+        ["07-provenance-mark.png", "Accepted mark provenance page"],
+        ["08-finding-detail.png", "Finding detail and adjudication scores"],
+        ["09-leaderboard.png", "Contributor leaderboard"],
+        ["10-activity.png", "Activity empty state for finalized-read contract data"],
+        ["11-about.png", "About page explaining GenLayer and GenVM flow"],
+        ["12-submit-docket-empty.png", "Research docket opens with the generated wallet still connected"],
+        ["13-submit-evidence-filled.png", "Evidence form filled for the demo brief"],
+        ["14-submit-valid-evidence-filled.png", "UI-compatible evidence form filled against thread 3"],
+      ];
+      let index = 0;
+      let playing = true;
+      const img = document.getElementById("frame");
+      const caption = document.getElementById("caption");
+      const toggle = document.getElementById("toggle");
+      function show(nextIndex) {
+        index = (nextIndex + frames.length) % frames.length;
+        img.src = frames[index][0];
+        caption.textContent = frames[index][1];
+      }
+      document.getElementById("prev").onclick = () => show(index - 1);
+      document.getElementById("next").onclick = () => show(index + 1);
+      toggle.onclick = () => {
+        playing = !playing;
+        toggle.textContent = playing ? "Pause" : "Play";
+      };
+      setInterval(() => {
+        if (playing) show(index + 1);
+      }, 1800);
+    </script>
+  </body>
+</html>
