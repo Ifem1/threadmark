@@ -1,0 +1,19 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { knowledgeAdapter } from "@/lib/adapters";
+import { formatCredits, formatDate, shortenAddress } from "@/lib/formatting";
+import { ContributorSeal } from "@/components/signature/contributor-seal";
+import { FindingCard } from "@/components/signature/finding-card";
+import { EntityNotFound, FailureExplanation, LoadingState } from "@/components/ui/states";
+
+export default function ContributorPage() {
+  const { address }=useParams<{address:string}>();
+  const query=useQuery({queryKey:["contributor-record",address],queryFn:async()=>({profile:await knowledgeAdapter.getContributor(address),findings:await knowledgeAdapter.getContributorFindings(address)}),retry:false});
+  if(query.isLoading)return <div className="py-12"><LoadingState label="Reading contributor record" /></div>;
+  if(query.error)return <div className="py-12"><FailureExplanation error={query.error} /></div>;
+  if(!query.data?.profile)return <div className="py-12"><EntityNotFound entity="Contributor" href="/leaderboard" label="Open leaderboard" /></div>;
+  const contributor=query.data.profile;
+  return <><header className="grid gap-8 border-b py-10 md:grid-cols-[minmax(0,1fr)_18rem]"><div><p className="eyebrow">Scout record / rank {contributor.rank || "–"}</p><div className="mt-4"><ContributorSeal address={contributor.address} linked={false} /></div><h1 className="mt-5 break-all font-mono text-xl sm:text-3xl">{contributor.address}</h1><p className="mt-4 max-w-2xl text-sm leading-6 text-muted-carbon">These dimensions summarize adjudicated contribution outcomes. They are not proof that a person is objectively trustworthy.</p></div><div className="border-l pl-5"><p className="eyebrow">Knowledge credits</p><p className="mt-2 font-mono text-4xl text-verified">{formatCredits(contributor.credits)}</p><p className="mt-3 text-xs text-muted-carbon">Non-monetary, contract tracked</p></div></header><section className="grid gap-px bg-rule sm:grid-cols-2 lg:grid-cols-5">{[["Accepted",contributor.acceptedCount],["Rejected",contributor.rejectedCount],["Acceptance",`${contributor.acceptanceRate}%`],["Current streak",contributor.currentStreak],["Joined",contributor.joinedAt?formatDate(contributor.joinedAt):"–"]].map(([label,value])=><dl className="bg-archive-paper p-5" key={String(label)}><dt className="meta-label">{label}</dt><dd className="mt-2 font-mono text-2xl">{value}</dd></dl>)}</section><section className="grid gap-8 border-b py-10 lg:grid-cols-[minmax(0,1fr)_18rem]"><div><p className="eyebrow">Reputation dimensions</p><div className="mt-5 grid gap-5 sm:grid-cols-2">{[["Summary fidelity",contributor.avgFidelity],["Novelty",contributor.avgNovelty],["Relevance",contributor.avgRelevance],["Information value",contributor.avgConsistency]].map(([label,value])=><div key={String(label)}><div className="flex justify-between font-mono text-[10px] uppercase"><span>{label}</span><span>{value}/100</span></div><div className="mt-2 h-1 bg-warm-panel"><div className="h-full bg-evidence" style={{width:`${value}%`}} /></div></div>)}</div></div><div><p className="eyebrow">Topic expertise</p><ul className="mt-3 space-y-2 font-mono text-[10px]">{contributor.threadsContributedTo.map((thread)=><li className="border-b pb-2" key={thread}>{thread}</li>)}</ul></div></section><section className="py-8"><div className="flex justify-between border-b pb-3"><div><p className="eyebrow">Contribution ledger</p><h2 className="mt-2 font-serif text-3xl">Recent findings and rewards</h2></div><p className="font-mono text-[10px] text-muted-carbon">{shortenAddress(contributor.address,8)}</p></div>{query.data.findings.length?query.data.findings.slice().reverse().map((finding)=><FindingCard key={finding.id} finding={finding} />):<p className="py-8 text-sm text-muted-carbon">No finalized findings are recorded for this address.</p>}</section></>;
+}

@@ -1,0 +1,15 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { knowledgeAdapter } from "@/lib/adapters";
+import type { Leaderboard } from "@/types/domain";
+import { formatCredits, shortenAddress } from "@/lib/formatting";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyResearchState, FailureExplanation, LoadingState } from "@/components/ui/states";
+
+const scopes: Array<[Leaderboard["scope"],string]>=[["OVERALL","Overall"],["WEEK","This week"],["MONTH","This month"],["NOVELTY","Highest novelty"],["FIDELITY","Highest fidelity"],["ACCEPTED","Most accepted"]];
+
+export default function LeaderboardPage(){const[scope,setScope]=useState<Leaderboard["scope"]>("OVERALL");const query=useQuery({queryKey:["leaderboard",scope],queryFn:()=>knowledgeAdapter.getLeaderboard(scope),retry:false});return <><PageHeader eyebrow="Scout ledger" title="Contribution quality, separated into dimensions" description="Ranking is a navigation aid, not the purpose of Threadmark. Credits reward adjudicated information value; acceptance rate and score dimensions remain visible separately."/><nav className="flex overflow-x-auto border-b">{scopes.map(([value,label])=><button key={value} onClick={()=>setScope(value)} className={`min-w-max border-r px-4 py-3 font-mono text-[10px] uppercase ${scope===value?"bg-carbon text-archive-paper":""}`}>{label}</button>)}</nav>{query.isLoading?<div className="py-10"><LoadingState /></div>:query.error?<div className="py-10"><FailureExplanation error={query.error}/></div>:query.data?.entries.length?<div className="overflow-hidden"><div className="hidden grid-cols-[4rem_minmax(12rem,1fr)_8rem_repeat(3,7rem)] border-b py-3 font-mono text-[9px] uppercase text-muted-carbon md:grid"><span>Rank</span><span>Scout</span><span>Credits</span><span>Accepted</span><span>Acceptance</span><span>Novelty</span></div>{query.data.entries.map((entry)=><article key={entry.address} className="grid gap-3 border-b py-5 md:grid-cols-[4rem_minmax(12rem,1fr)_8rem_repeat(3,7rem)] md:items-center"><span className="font-serif text-3xl">{String(entry.rank).padStart(2,"0")}</span><div><Link className="font-mono text-sm hover:text-vermilion" href={`/contributors/${entry.address}`}>{shortenAddress(entry.address,8)}</Link><p className="mt-1 text-xs text-muted-carbon">{entry.threadsContributedTo[0]??"No topic recorded"}</p></div><Metric label="Credits" value={formatCredits(entry.credits)}/><Metric label="Accepted" value={entry.acceptedCount}/><Metric label="Acceptance" value={`${entry.acceptanceRate}%`}/><Metric label="Novelty" value={`${entry.avgNovelty}/100`}/></article>)}</div>:<EmptyResearchState title="No scouts are ranked yet" detail="The leaderboard is computed only from finalized contributor profiles and findings. Submit accepted evidence to establish the first record." actionHref="/submit" actionLabel="Open research docket"/>}</>}
+function Metric({label,value}:{label:string;value:string|number}){return <dl><dt className="meta-label md:hidden">{label}</dt><dd className="font-mono text-sm">{value}</dd></dl>}

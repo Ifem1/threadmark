@@ -1,36 +1,122 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Threadmark
 
-## Getting Started
+Threadmark is **the living index of what changed**: a provenance-backed knowledge network where scouts submit evidence and a GenLayer Intelligent Contract adjudicates whether a finding is verifiable, relevant, faithful, informative, and genuinely new.
 
-First, run the development server:
+There is no mock adapter, fixture dataset, fake adjudication, placeholder API, conventional backend, or central approval panel. The UI reads finalized contract state through `genlayer-js` 1.1.8. Without `NEXT_PUBLIC_CONTRACT_ADDRESS`, it shows an explicit configuration state and never substitutes invented records.
 
-```bash
+## Trust model
+
+1. A scout submits a source, summary, atomic claims, and novelty case in a wallet-signed transaction.
+2. The contract’s leader independently retrieves the hostile web source and returns a constrained verdict and scores. Validators independently repeat the retrieval and judgment; verdicts must match and score differences must stay within explicit tolerances.
+3. Accepted transactions enter GenLayer’s appeal/finality process. Finalized accepted findings become knowledge marks with source, contributor, decision, scores, reward credits, and correction links.
+
+Threadmark is designed for **GenLayer StudioNet (chain 61999)**, a development environment. Knowledge credits are non-monetary and are not GEN. An accepted mark records validator-adjudicated judgment, not absolute or legally authoritative truth.
+
+## Architecture
+
+- `contracts/threadmark_knowledge.py`: pinned-runner GenVM Intelligent Contract with typed GenLayer storage, bounded pagination, URL normalization, deterministic validation/rewards, live web retrieval, defensive JSON parsing, and a custom leader/validator equivalence rule.
+- `src/lib/adapters/knowledge-adapter.ts`: typed UI boundary.
+- `src/lib/adapters/genlayer-knowledge-adapter.ts`: the only adapter implementation; maps finalized GenLayer records into domain types and real SDK statuses into product stages.
+- `src/lib/genlayer/`: StudioNet chain config, generated-schema method map, client construction, and transaction status mapping.
+- `src/components/transaction/`: one shared transaction drawer that polls submitted writes through leader evaluation, validator review, finality, finalization, or failure.
+- `tests/direct/`: fast state, access, validation, reward, rollback, web/LLM-boundary, and validator-equivalence tests.
+- `tests/integration/`: authorization-gated, no-mock StudioNet deployment and real consensus smoke flow.
+
+All public contract reads use the SDK’s `latest-final` transaction-state variant. Pending state is displayed only for a transaction hash returned by a real write.
+
+## Windows PowerShell setup
+
+Requirements: Node.js 20+, npm, and Python 3.12.
+
+```powershell
+npm install
+py -3.12 -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Environment variables:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```dotenv
+NEXT_PUBLIC_DATA_MODE=studionet
+NEXT_PUBLIC_CONTRACT_ADDRESS=0x...
+RUN_STUDIONET_INTEGRATION=0
+```
 
-## Learn More
+`RUN_STUDIONET_INTEGRATION=1` explicitly authorizes the integration test to deploy a fresh contract and perform writes. Do not enable it merely to collect tests.
 
-To learn more about Next.js, take a look at the following resources:
+## Quality gates
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```powershell
+& .\.venv\Scripts\genvm-lint.exe check contracts\threadmark_knowledge.py --json
+& .\.venv\Scripts\python.exe -m pytest tests\direct -v
+npm run lint
+npm run typecheck
+npm run build
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The real StudioNet test is intentionally side-effect gated:
 
-## Deploy on Vercel
+```powershell
+$env:RUN_STUDIONET_INTEGRATION = "1"
+& .\.venv\Scripts\gltest.exe tests\integration -v -s --network studionet
+Remove-Item Env:RUN_STUDIONET_INTEGRATION
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+It uses real web retrieval and validator consensus. A skipped test is not an integration pass.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## StudioNet deployment handoff
+
+Deployment is an external state change and is not performed automatically.
+
+```powershell
+npm install --global genlayer
+genlayer network set studionet
+genlayer network info
+genlayer account
+genlayer deploy --contract contracts\threadmark_knowledge.py
+```
+
+StudioNet is gasless; a `0 GEN` balance is expected. After deployment, do not assume lifecycle finality means execution success:
+
+```powershell
+genlayer receipt <TX_HASH> --stdout --stderr
+genlayer receipt <TX_HASH> --status FINALIZED
+genlayer schema <CONTRACT_ADDRESS>
+genlayer code <CONTRACT_ADDRESS>
+genlayer call <CONTRACT_ADDRESS> get_totals
+```
+
+Only after the receipt shows execution success should the deployed address be added to `.env.local` as `NEXT_PUBLIC_CONTRACT_ADDRESS`. Restart the Next.js process after changing public environment variables.
+
+## Routes
+
+| Route | Purpose |
+|---|---|
+| `/` | Living index, finalized marks, active briefs, ledger, trust model |
+| `/threads` | Searchable/filterable research catalogue |
+| `/threads/[threadId]` | Brief, timeline, structured knowledge map, rejected record |
+| `/threads/new` | Wallet-backed curator docket |
+| `/submit` | Multi-stage research docket and real write |
+| `/findings/[findingId]` | Finding, verdict, scores, consensus, provenance |
+| `/knowledge` | Finalized accepted record |
+| `/knowledge/[markId]` | Permanent-style knowledge record and correction action |
+| `/contributors/[address]` | Separated reputation dimensions and finding history |
+| `/leaderboard` | Quality-oriented contributor rankings |
+| `/activity` | Dense finalized contract activity ledger |
+| `/about` | Product limits, two-layer GenLayer architecture, security model |
+
+## Design system
+
+The interface is an “editorial intelligence terminal”: archive-paper surfaces, visible rules, serif research records, monospace provenance, stamped verdicts, asymmetrical evidence rails, and restrained vermilion accents. Newsreader, Space Grotesk, and IBM Plex Mono load through `next/font`. The layout is keyboard navigable, reduced-motion aware, and verified without horizontal overflow at 360px.
+
+## Current boundaries
+
+- Semantic duplicate context is deliberately bounded to the latest 20 accepted marks in a thread.
+- The contract rejects local/private sources conservatively and currently rejects bracketed IPv6 hosts.
+- Corrections append new records; they do not rewrite history.
+- Rewards are deterministic knowledge credits only. No native GEN payout is implemented.
+- Arbitrary finalized records do not contain their own transaction hash because GenVM does not expose a safe self-transaction-hash storage primitive. The UI tracks hashes for writes it submits and links those to the StudioNet explorer.
